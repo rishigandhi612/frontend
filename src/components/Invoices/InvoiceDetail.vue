@@ -340,6 +340,16 @@
             <v-icon left>mdi-download</v-icon> Invoice
           </v-btn>
           <v-btn
+            color="green darken-1"
+            dark
+            block
+            class="mt-2"
+            @click="shareInvoiceOnWhatsApp"
+            v-if="invoiceDetail && invoiceDetail.invoiceNumber"
+          >
+            <v-icon left>mdi-whatsapp</v-icon> WhatsApp
+          </v-btn>
+          <v-btn
             color="info"
             block
             class="mt-2"
@@ -619,6 +629,73 @@ export default {
     },
     downloadInvoicePdf() {
       this.$refs.invoicePdfComponent.downloadPdf();
+    },
+    shareInvoiceOnWhatsApp() {
+      const invoice = this.invoiceDetail;
+      const pdfGenerator = this.$refs.invoicePdfComponent;
+
+      if (!invoice || !pdfGenerator) {
+        alert("Invoice PDF generator is not available.");
+        return;
+      }
+      if (!this.canDownloadInvoice()) return;
+
+      try {
+        const blob = pdfGenerator.getPdfBlob();
+        const fileName = `invoice-${String(invoice.invoiceNumber || "document")
+          .replace(/[^a-zA-Z0-9_-]/g, "-")}.pdf`;
+        const file = new File([blob], fileName, { type: "application/pdf" });
+        const message = `Hello, please find invoice ${invoice.invoiceNumber} attached.`;
+
+        if (
+          navigator.share &&
+          navigator.canShare &&
+          navigator.canShare({ files: [file] })
+        ) {
+          navigator
+            .share({ files: [file], title: fileName, text: message })
+            .catch((error) => {
+              // A user dismissing the share sheet is an expected outcome.
+              if (error?.name !== "AbortError") {
+                console.error("Unable to share invoice:", error);
+                this.downloadAndOpenWhatsApp(blob, fileName, message);
+              }
+            });
+          return;
+        }
+
+        this.downloadAndOpenWhatsApp(blob, fileName, message);
+      } catch (error) {
+        console.error("Unable to generate invoice PDF:", error);
+        alert("Failed to generate the invoice PDF.");
+      }
+    },
+    downloadAndOpenWhatsApp(blob, fileName, message) {
+      const pdfUrl = URL.createObjectURL(blob);
+      const downloadLink = document.createElement("a");
+      downloadLink.href = pdfUrl;
+      downloadLink.download = fileName;
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      downloadLink.remove();
+      window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60_000);
+
+      const rawPhone = String(this.invoiceDetail?.customer?.phone_no || "");
+      let phone = rawPhone.replace(/\D/g, "");
+      if (phone.length === 10) phone = `91${phone}`;
+      else if (phone.length === 11 && phone.startsWith("0")) {
+        phone = `91${phone.slice(1)}`;
+      }
+
+      const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+      const whatsappWindow = window.open(whatsappUrl, "_blank", "noopener");
+      if (!whatsappWindow) {
+        alert("The invoice PDF was downloaded. Allow pop-ups to open WhatsApp.");
+      } else {
+        alert(
+          "The invoice PDF was downloaded. Attach it in the WhatsApp chat before sending.",
+        );
+      }
     },
     downloadDeliveryChallan() {
       this.$refs.deliveryChallanComponent
