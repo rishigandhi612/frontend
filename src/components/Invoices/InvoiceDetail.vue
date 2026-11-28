@@ -632,52 +632,79 @@ export default {
     shareInvoiceOnWhatsApp() {
       const invoice = this.invoiceDetail;
       const pdfGenerator = this.$refs.invoicePdfComponent;
+      const challanGenerator = this.$refs.deliveryChallanComponent;
 
-      if (!invoice || !pdfGenerator) {
-        alert("Invoice PDF generator is not available.");
+      if (!invoice || !pdfGenerator || !challanGenerator) {
+        alert("Invoice or delivery challan PDF generator is not available.");
         return;
       }
       if (!this.canDownloadInvoice()) return;
 
       try {
-        const blob = pdfGenerator.getPdfBlob();
-        const fileName = `invoice-${String(invoice.invoiceNumber || "document")
-          .replace(/[^a-zA-Z0-9_-]/g, "-")}.pdf`;
-        const file = new File([blob], fileName, { type: "application/pdf" });
+        const invoiceBlob = pdfGenerator.getPdfBlob();
+        const invoiceFileName = `invoice-${String(
+          invoice.invoiceNumber || "document",
+        ).replace(/[^a-zA-Z0-9_-]/g, "-")}.pdf`;
+        const challanBlob = challanGenerator.getPdfBlob(false);
+        const challanFileName = `delivery-challan-original-${String(
+          invoice.invoiceNumber || "document",
+        ).replace(/[^a-zA-Z0-9_-]/g, "-")}.pdf`;
+        const files = [
+          new File([invoiceBlob], invoiceFileName, { type: "application/pdf" }),
+          new File([challanBlob], challanFileName, { type: "application/pdf" }),
+        ];
         const message = `Hello, please find invoice ${invoice.invoiceNumber} attached.`;
 
         if (
           navigator.share &&
           navigator.canShare &&
-          navigator.canShare({ files: [file] })
+          navigator.canShare({ files })
         ) {
           navigator
-            .share({ files: [file], title: fileName, text: message })
+            .share({
+              files,
+              title: `Invoice ${invoice.invoiceNumber}`,
+              text: message,
+            })
             .catch((error) => {
               // A user dismissing the share sheet is an expected outcome.
               if (error?.name !== "AbortError") {
                 console.error("Unable to share invoice:", error);
-                this.downloadAndOpenWhatsApp(blob, fileName, message);
+                this.downloadAndOpenWhatsApp(
+                  [
+                    { blob: invoiceBlob, fileName: invoiceFileName },
+                    { blob: challanBlob, fileName: challanFileName },
+                  ],
+                  message,
+                );
               }
             });
           return;
         }
 
-        this.downloadAndOpenWhatsApp(blob, fileName, message);
+        this.downloadAndOpenWhatsApp(
+          [
+            { blob: invoiceBlob, fileName: invoiceFileName },
+            { blob: challanBlob, fileName: challanFileName },
+          ],
+          message,
+        );
       } catch (error) {
-        console.error("Unable to generate invoice PDF:", error);
-        alert("Failed to generate the invoice PDF.");
+        console.error("Unable to generate invoice and challan PDFs:", error);
+        alert("Failed to generate the invoice and delivery challan PDFs.");
       }
     },
-    downloadAndOpenWhatsApp(blob, fileName, message) {
-      const pdfUrl = URL.createObjectURL(blob);
-      const downloadLink = document.createElement("a");
-      downloadLink.href = pdfUrl;
-      downloadLink.download = fileName;
-      document.body.appendChild(downloadLink);
-      downloadLink.click();
-      downloadLink.remove();
-      window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60_000);
+    downloadAndOpenWhatsApp(files, message) {
+      files.forEach(({ blob, fileName }) => {
+        const pdfUrl = URL.createObjectURL(blob);
+        const downloadLink = document.createElement("a");
+        downloadLink.href = pdfUrl;
+        downloadLink.download = fileName;
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        downloadLink.remove();
+        window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60_000);
+      });
 
       const rawPhone = String(this.invoiceDetail?.customer?.phone_no || "");
       let phone = rawPhone.replace(/\D/g, "");
@@ -687,12 +714,13 @@ export default {
       }
 
       const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
-      const whatsappWindow = window.open(whatsappUrl, "_blank", "noopener");
+      const whatsappWindow = window.open(whatsappUrl, "_blank");
       if (!whatsappWindow) {
-        alert("The invoice PDF was downloaded. Allow pop-ups to open WhatsApp.");
+        alert("Both PDFs were downloaded. Allow pop-ups to open WhatsApp.");
       } else {
+        whatsappWindow.opener = null;
         alert(
-          "The invoice PDF was downloaded. Attach it in the WhatsApp chat before sending.",
+          "Both PDFs were downloaded. Attach them in the WhatsApp chat before sending.",
         );
       }
     },
