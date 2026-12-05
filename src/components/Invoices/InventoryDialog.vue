@@ -14,7 +14,7 @@
         <!-- Product Selection -->
         <v-row>
           <v-col cols="12" md="6">
-            <v-select
+            <v-autocomplete
               v-model="selectedProduct"
               :items="allProducts"
               item-text="name"
@@ -31,7 +31,7 @@
                   <v-list-item-title> No products available </v-list-item-title>
                 </v-list-item>
               </template>
-            </v-select>
+            </v-autocomplete>
           </v-col>
           <v-col cols="12" md="6">
             <v-text-field
