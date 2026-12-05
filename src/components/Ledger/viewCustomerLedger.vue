@@ -240,6 +240,17 @@
                 </v-btn>
                 <v-btn
                   small
+                  outlined
+                  color="green darken-1"
+                  class="ledger-toolbar__action-btn"
+                  @click="shareLedgerOnWhatsApp"
+                  title="Share Ledger on WhatsApp"
+                >
+                  <v-icon small left>mdi-whatsapp</v-icon>
+                  WhatsApp
+                </v-btn>
+                <v-btn
+                  small
                   color="orange darken-2"
                   dark
                   class="ledger-toolbar__action-btn"
@@ -416,16 +427,28 @@
                 clearable
               />
             </v-col>
-            <v-col cols="12" sm="6" md="3">
+            <v-col cols="12" sm="6" md="2">
               <v-btn color="primary" @click="generatependingPdf()">
                 <v-icon left>mdi-file-pdf-box</v-icon>
                 {{ hasPendingSelection ? "Export Selected PDF" : "Export PDF" }}
               </v-btn>
             </v-col>
-            <v-col cols="12" sm="6" md="3">
+            <v-col cols="12" sm="6" md="2">
               <v-btn color="primary" outlined @click="openPendingEmailDialog">
                 <v-icon left>mdi-email-outline</v-icon>
                 {{ hasPendingSelection ? "Email Selected" : "Email PDF" }}
+              </v-btn>
+            </v-col>
+            <v-col cols="12" sm="6" md="2">
+              <v-btn
+                small
+                  outlined
+                  color="green darken-1"
+                  class="ledger-toolbar__action-btn"
+                @click="sharePendingInvoicesOnWhatsApp"
+              >
+                <v-icon left>mdi-whatsapp</v-icon>
+                {{ hasPendingSelection ? "WhatsApp Selected" : "WhatsApp" }}
               </v-btn>
             </v-col>
           </v-row>
@@ -878,6 +901,82 @@ export default {
       await this.$nextTick();
       this.$refs.ledgerPdf?.generatePdf();
     },
+    async shareLedgerOnWhatsApp() {
+      const prepared = await this.prepareLedgerDocumentData();
+      if (!prepared || !this.ledgerPdfItems.length) return;
+
+      await this.$nextTick();
+
+      try {
+        const blob = this.$refs.ledgerPdf?.getPdfBlob();
+        if (!blob) throw new Error("Ledger PDF generator is not available.");
+
+        const customerName = this.customerLedger?.customer?.name || "Customer";
+        const fileName = this.$refs.ledgerPdf.buildFilename();
+        const file = new File([blob], fileName, { type: "application/pdf" });
+        const message = `Hello ${customerName}, please find your ledger statement attached.`;
+
+        if (
+          navigator.share &&
+          navigator.canShare &&
+          navigator.canShare({ files: [file] })
+        ) {
+          navigator
+            .share({ files: [file], title: fileName, text: message })
+            .catch((error) => {
+              if (error?.name !== "AbortError") {
+                console.error("Unable to share ledger:", error);
+                this.downloadLedgerAndOpenWhatsApp(blob, fileName, message);
+              }
+            });
+          return;
+        }
+
+        this.downloadLedgerAndOpenWhatsApp(blob, fileName, message);
+      } catch (error) {
+        console.error("Unable to generate ledger PDF:", error);
+        this.$store.commit("snackbar/SHOW_SNACKBAR", {
+          message: "Failed to generate the ledger PDF",
+          color: "error",
+        });
+      }
+    },
+    downloadLedgerAndOpenWhatsApp(blob, fileName, message) {
+      const pdfUrl = URL.createObjectURL(blob);
+      const downloadLink = document.createElement("a");
+      downloadLink.href = pdfUrl;
+      downloadLink.download = fileName;
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      downloadLink.remove();
+      window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60_000);
+
+      const rawPhone = String(
+        this.customerLedger?.customer?.phone_no ||
+          this.customerLedger?.customer?.phone ||
+          "",
+      );
+      let phone = rawPhone.replace(/\D/g, "");
+      if (phone.length === 10) phone = `91${phone}`;
+      else if (phone.length === 11 && phone.startsWith("0")) {
+        phone = `91${phone.slice(1)}`;
+      }
+
+      const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+      const whatsappWindow = window.open(whatsappUrl, "_blank");
+      if (!whatsappWindow) {
+        this.$store.commit("snackbar/SHOW_SNACKBAR", {
+          message: "Ledger PDF downloaded. Allow pop-ups to open WhatsApp.",
+          color: "warning",
+        });
+      } else {
+        whatsappWindow.opener = null;
+        this.$store.commit("snackbar/SHOW_SNACKBAR", {
+          message: "Ledger PDF downloaded. Attach it in WhatsApp before sending.",
+          color: "info",
+        });
+      }
+    },
     async openLedgerEmailDialog() {
       const prepared = await this.prepareLedgerDocumentData();
       if (!prepared || !this.ledgerPdfItems.length) return;
@@ -896,6 +995,88 @@ export default {
         return;
       }
       this.$refs.pendingPdf?.generatePdf();
+    },
+    sharePendingInvoicesOnWhatsApp() {
+      if (!this.pendingInvoicesForPdf.length) {
+        this.$store.commit("snackbar/SHOW_SNACKBAR", {
+          message: this.hasPendingSelection
+            ? "No selected pending invoices to share"
+            : "No pending invoices available to share",
+          color: "warning",
+        });
+        return;
+      }
+
+      try {
+        const pdfGenerator = this.$refs.pendingPdf;
+        if (!pdfGenerator) throw new Error("Pending invoices PDF generator is not available.");
+
+        const blob = pdfGenerator.getPdfBlob();
+        const fileName = pdfGenerator.buildFilename();
+        const file = new File([blob], fileName, { type: "application/pdf" });
+        const customerName = this.pendingCustomer?.name || "Customer";
+        const message = `Hello ${customerName}, please find the pending invoices statement attached.`;
+
+        if (
+          navigator.share &&
+          navigator.canShare &&
+          navigator.canShare({ files: [file] })
+        ) {
+          navigator
+            .share({ files: [file], title: fileName, text: message })
+            .catch((error) => {
+              if (error?.name !== "AbortError") {
+                console.error("Unable to share pending invoices:", error);
+                this.downloadPendingInvoicesAndOpenWhatsApp(
+                  blob,
+                  fileName,
+                  message,
+                );
+              }
+            });
+          return;
+        }
+
+        this.downloadPendingInvoicesAndOpenWhatsApp(blob, fileName, message);
+      } catch (error) {
+        console.error("Unable to generate pending invoices PDF:", error);
+        this.$store.commit("snackbar/SHOW_SNACKBAR", {
+          message: "Failed to generate the pending invoices PDF",
+          color: "error",
+        });
+      }
+    },
+    downloadPendingInvoicesAndOpenWhatsApp(blob, fileName, message) {
+      const pdfUrl = URL.createObjectURL(blob);
+      const downloadLink = document.createElement("a");
+      downloadLink.href = pdfUrl;
+      downloadLink.download = fileName;
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      downloadLink.remove();
+      window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60_000);
+
+      const rawPhone = String(this.pendingCustomer?.phone_no || "");
+      let phone = rawPhone.replace(/\D/g, "");
+      if (phone.length === 10) phone = `91${phone}`;
+      else if (phone.length === 11 && phone.startsWith("0")) {
+        phone = `91${phone.slice(1)}`;
+      }
+
+      const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+      const whatsappWindow = window.open(whatsappUrl, "_blank");
+      if (!whatsappWindow) {
+        this.$store.commit("snackbar/SHOW_SNACKBAR", {
+          message: "Pending invoices PDF downloaded. Allow pop-ups to open WhatsApp.",
+          color: "warning",
+        });
+      } else {
+        whatsappWindow.opener = null;
+        this.$store.commit("snackbar/SHOW_SNACKBAR", {
+          message: "Pending invoices PDF downloaded. Attach it in WhatsApp before sending.",
+          color: "info",
+        });
+      }
     },
     async ensurePendingInvoicesLoaded(force = false) {
       if (!force && this.customerBills && this.customerBills.length)
