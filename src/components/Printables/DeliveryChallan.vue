@@ -705,7 +705,7 @@ export default {
     },
 
     // NEW: Reusable method to create PDF document
-    createPdfDocument() {
+    createPdfDocument(includeDuplicateCopy = this.includeDuplicateCopy) {
       if (!this.invoiceDetail) {
         throw new Error("Invoice details are not available.");
       } else if (this.invoiceDetail.products.length === 0) {
@@ -718,12 +718,16 @@ export default {
       // Generate first copy (Original For Recipient)
       this.generateInvoiceCopy(doc, groupedProducts, "Original For Recipient");
 
-      if (this.includeDuplicateCopy) {
+      if (includeDuplicateCopy) {
         // Add a page break
         doc.addPage();
 
         // Generate second copy (Duplicate For Supplier)
-        this.generateInvoiceCopy(doc, groupedProducts, "Duplicate For Supplier");
+        this.generateInvoiceCopy(
+          doc,
+          groupedProducts,
+          "Duplicate For Supplier",
+        );
       }
 
       return doc;

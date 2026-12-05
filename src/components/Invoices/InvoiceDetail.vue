@@ -340,6 +340,17 @@
             <v-icon left>mdi-download</v-icon> Invoice
           </v-btn>
           <v-btn
+            color="green darken-1"
+            dark
+            block
+            outlined
+            class="mt-2"
+            @click="shareInvoiceOnWhatsApp"
+            v-if="invoiceDetail && invoiceDetail.invoiceNumber"
+          >
+            <v-icon left>mdi-whatsapp</v-icon> WhatsApp
+          </v-btn>
+          <v-btn
             color="info"
             block
             class="mt-2"
@@ -359,7 +370,7 @@
           >
             <v-icon left>mdi-file-export</v-icon> E-Way Bill JSON
           </v-btn>
-           <v-btn
+          <v-btn
             color="deep-purple"
             dark
             block
@@ -406,8 +417,8 @@ import PodManager from "@/components/Invoices/PodManager.vue";
 const MY_BUSINESS_GSTIN = "27AAVPG7824M1ZX"; // Hemant Traders - fixed seller GSTIN
 const MY_BUSINESS_NAME = "Hemant Traders";
 const MY_BUSINESS_ADDR1 = "Bhiwandi";
-const MY_BUSINESS_ADDR2 = "Bhiwandi, Maharashtra"; 
-const MY_BUSINESS_PLACE = "Bhiwandi, Maharashtra"; 
+const MY_BUSINESS_ADDR2 = "Bhiwandi, Maharashtra";
+const MY_BUSINESS_PLACE = "Bhiwandi, Maharashtra";
 const MY_BUSINESS_PINCODE = 421302;
 const BY_HAND_VEHICLE_NO = "MH12NW0855"; // default vehicle for self-transport ("By Hand")
 
@@ -618,6 +629,103 @@ export default {
     },
     downloadInvoicePdf() {
       this.$refs.invoicePdfComponent.downloadPdf();
+    },
+    shareInvoiceOnWhatsApp() {
+      const invoice = this.invoiceDetail;
+      const pdfGenerator = this.$refs.invoicePdfComponent;
+      const challanGenerator = this.$refs.deliveryChallanComponent;
+
+      if (!invoice || !pdfGenerator || !challanGenerator) {
+        alert("Invoice or delivery challan PDF generator is not available.");
+        return;
+      }
+      if (!this.canDownloadInvoice()) return;
+
+      try {
+        const invoiceBlob = pdfGenerator.getPdfBlob();
+        const invoiceFileName = `invoice-${String(
+          invoice.invoiceNumber || "document",
+        ).replace(/[^a-zA-Z0-9_-]/g, "-")}.pdf`;
+        const challanBlob = challanGenerator.getPdfBlob(false);
+        const challanFileName = `delivery-challan-original-${String(
+          invoice.invoiceNumber || "document",
+        ).replace(/[^a-zA-Z0-9_-]/g, "-")}.pdf`;
+        const files = [
+          new File([invoiceBlob], invoiceFileName, { type: "application/pdf" }),
+          new File([challanBlob], challanFileName, { type: "application/pdf" }),
+        ];
+        const message = `Hello, please find invoice ${invoice.invoiceNumber} attached.`;
+
+        if (
+          navigator.share &&
+          navigator.canShare &&
+          navigator.canShare({ files })
+        ) {
+          navigator
+            .share({
+              files,
+              title: `Invoice ${invoice.invoiceNumber}`,
+              text: message,
+            })
+            .catch((error) => {
+              // A user dismissing the share sheet is an expected outcome.
+              if (error?.name !== "AbortError") {
+                console.error("Unable to share invoice:", error);
+                this.downloadAndOpenWhatsApp(
+                  [
+                    { blob: invoiceBlob, fileName: invoiceFileName },
+                    { blob: challanBlob, fileName: challanFileName },
+                  ],
+                  message,
+                );
+              }
+            });
+          return;
+        }
+
+        this.downloadAndOpenWhatsApp(
+          [
+            { blob: invoiceBlob, fileName: invoiceFileName },
+            { blob: challanBlob, fileName: challanFileName },
+          ],
+          message,
+        );
+      } catch (error) {
+        console.error("Unable to generate invoice and challan PDFs:", error);
+        alert("Failed to generate the invoice and delivery challan PDFs.");
+      }
+    },
+    downloadAndOpenWhatsApp(files, message) {
+      files.forEach(({ blob, fileName }) => {
+        const pdfUrl = URL.createObjectURL(blob);
+        const downloadLink = document.createElement("a");
+        downloadLink.href = pdfUrl;
+        downloadLink.download = fileName;
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        downloadLink.remove();
+        window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60_000);
+      });
+
+      const rawPhone = String(this.invoiceDetail?.customer?.phone_no || "");
+      let phone = rawPhone.replace(/\D/g, "");
+      if (phone.length === 10) phone = `91${phone}`;
+      else if (phone.length === 11 && phone.startsWith("0")) {
+        phone = `91${phone.slice(1)}`;
+      }
+
+      const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(
+        message,
+      )}`;
+      const whatsappWindow = window.open(whatsappUrl, "_blank");
+      if (!whatsappWindow) {
+        alert("Both PDFs were downloaded. Allow pop-ups to open WhatsApp.");
+      } else {
+        whatsappWindow.opener = null;
+        alert(
+          "Both PDFs were downloaded. Attach them in the WhatsApp chat before sending.",
+        );
+      }
     },
     downloadDeliveryChallan() {
       this.$refs.deliveryChallanComponent
@@ -914,7 +1022,7 @@ export default {
 
       this.$toast?.success?.("E-Way Bill JSON generated successfully.");
     },
-       downloadTallyXml() {
+    downloadTallyXml() {
       try {
         this.downloadingXml = true;
 
@@ -939,13 +1047,7 @@ export default {
           const width = item.width ?? 0;
           const unit = item.unit || "Kg";
 
-          const key = JSON.stringify([
-            productId,
-            name,
-            rate,
-            width,
-            unit,
-          ]);
+          const key = JSON.stringify([productId, name, rate, width, unit]);
 
           if (!products.has(key)) {
             products.set(key, {
@@ -961,8 +1063,7 @@ export default {
           const product = products.get(key);
           product.quantity += Number(item.quantity || 0);
           product.amount += Number(
-            item.total_price ??
-            Number(item.quantity || 0) * rate
+            item.total_price ?? Number(item.quantity || 0) * rate,
           );
         }
 
@@ -975,14 +1076,17 @@ export default {
         const otherCharges = Number(invoice.otherCharges || 0);
         const grandTotal = Number(invoice.grandTotal || 0);
 
-        const roundOff = Number((
-          grandTotal -
-          amount -
-          cgst -
-          sgst -
-          igst -
-          otherCharges+0.01
-        ).toFixed(2));
+        const roundOff = Number(
+          (
+            grandTotal -
+            amount -
+            cgst -
+            sgst -
+            igst -
+            otherCharges +
+            0.01
+          ).toFixed(2),
+        );
 
         // Use createdAt as the voucher date.
         const d = new Date(invoice.createdAt);
@@ -1003,11 +1107,9 @@ export default {
             .replace(/"/g, "&quot;")
             .replace(/'/g, "&apos;");
 
-        const tag = (name, value) =>
-          `<${name}>${escapeXml(value)}</${name}>`;
+        const tag = (name, value) => `<${name}>${escapeXml(value)}</${name}>`;
 
-        const amountText = (value) =>
-          Number(value).toFixed(2);
+        const amountText = (value) => Number(value).toFixed(2);
 
         const address = invoice.customer?.address || {};
 
@@ -1027,11 +1129,12 @@ export default {
           .map((line) => tag("BASICBUYERADDRESS", line))
           .join("");
 
-        const inventoryXml = lines.map((item) => {
-          const qty = Number(item.quantity);
-          const lineAmount = Number(item.amount);
+        const inventoryXml = lines
+          .map((item) => {
+            const qty = Number(item.quantity);
+            const lineAmount = Number(item.amount);
 
-          return `
+            return `
             <ALLINVENTORYENTRIES.LIST>
               ${tag("STOCKITEMNAME", item.name)}
               ${tag("ISDEEMEDPOSITIVE", "No")}
@@ -1057,13 +1160,10 @@ export default {
                 ${tag("AMOUNT", amountText(lineAmount))}
               </ACCOUNTINGALLOCATIONS.LIST>
             </ALLINVENTORYENTRIES.LIST>`;
-        }).join("");
+          })
+          .join("");
 
-        const ledgerXml = ({
-          name,
-          value,
-          isParty = false,
-        }) => `
+        const ledgerXml = ({ name, value, isParty = false }) => `
           <LEDGERENTRIES.LIST>
             ${tag("OLDAUDITENTRYIDS.LIST", "")}
             ${tag("LEDGERNAME", name)}
@@ -1090,26 +1190,36 @@ export default {
             value: -grandTotal,
             isParty: true,
           }),
-          cgst ? ledgerXml({
-            name: "CGST @ 9%",
-            value: cgst,
-          }) : "",
-          sgst ? ledgerXml({
-            name: "SGST @ 9%",
-            value: sgst,
-          }) : "",
-          igst ? ledgerXml({
-            name: "IGST @ 18%",
-            value: igst,
-          }) : "",
-          otherCharges ? ledgerXml({
-            name: "Other Charges",
-            value: otherCharges,
-          }) : "",
-          roundOff ? ledgerXml({
-            name: "Round Off",
-            value: roundOff,
-          }) : "",
+          cgst
+            ? ledgerXml({
+                name: "CGST @ 9%",
+                value: cgst,
+              })
+            : "",
+          sgst
+            ? ledgerXml({
+                name: "SGST @ 9%",
+                value: sgst,
+              })
+            : "",
+          igst
+            ? ledgerXml({
+                name: "IGST @ 18%",
+                value: igst,
+              })
+            : "",
+          otherCharges
+            ? ledgerXml({
+                name: "Other Charges",
+                value: otherCharges,
+              })
+            : "",
+          roundOff
+            ? ledgerXml({
+                name: "Round Off",
+                value: roundOff,
+              })
+            : "",
         ].join("");
 
         const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -1134,8 +1244,18 @@ export default {
             ${tag("DATE", voucherDate)}
             ${tag("BILLOFLADINGDATE", voucherDate)}
             ${tag("STATENAME", state)}
-            ${tag("NARRATION", invoice.narration || invoice.transporter?.name ? (invoice.narration || `By ${invoice.transporter?.name || "Hand"}`) : "")}
-            ${invoice.customer?.gstin ? tag("PARTYGSTIN", invoice.customer.gstin) : ""}
+            ${tag(
+              "NARRATION",
+              invoice.narration || invoice.transporter?.name
+                ? invoice.narration ||
+                    `By ${invoice.transporter?.name || "Hand"}`
+                : "",
+            )}
+            ${
+              invoice.customer?.gstin
+                ? tag("PARTYGSTIN", invoice.customer.gstin)
+                : ""
+            }
             ${tag("PARTYNAME", partyName)}
             ${tag("VOUCHERTYPENAME", "Sales")}
             ${tag("REFERENCE", invoice.invoiceNumber)}
@@ -1158,17 +1278,13 @@ export default {
   </BODY>
 </ENVELOPE>`;
 
-        const blob = new Blob(
-          [xml],
-          { type: "application/xml;charset=utf-8" }
-        );
+        const blob = new Blob([xml], { type: "application/xml;charset=utf-8" });
 
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
 
         link.href = url;
-        link.download =
-          `${invoice.invoiceNumber.replace(/[\\/]/g, "-")}.xml`;
+        link.download = `${invoice.invoiceNumber.replace(/[\\/]/g, "-")}.xml`;
 
         document.body.appendChild(link);
         link.click();
@@ -1197,7 +1313,3 @@ export default {
   min-height: 80vh;
 }
 </style>
-
-
- 
-
