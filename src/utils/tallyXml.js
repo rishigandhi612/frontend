@@ -15,6 +15,14 @@ function amountText(value) {
   return Number(value).toFixed(2);
 }
 
+function amountInCents(value) {
+  const numericValue = Number(value);
+  const [whole, fraction] = Math.abs(numericValue).toFixed(2).split(".");
+  const cents = Number(whole) * 100 + Number(fraction);
+
+  return numericValue < 0 ? -cents : cents;
+}
+
 function buildVoucherXml(invoice) {
   if (!invoice || !invoice.invoiceNumber) {
     throw new Error("Invoice details are missing.");
@@ -56,23 +64,25 @@ function buildVoucherXml(invoice) {
   }
 
   const lines = [...products.values()];
-  const amount = Number(invoice.totalAmount || 0);
   const cgst = Number(invoice.cgst || 0);
   const sgst = Number(invoice.sgst || 0);
   const igst = Number(invoice.igst || 0);
   const otherCharges = Number(invoice.otherCharges || 0);
+  const discountAllowed = Number(invoice.discountAllowed || 0);
   const grandTotal = Number(invoice.grandTotal || 0);
-  const roundOff = Number(
-    (
-      grandTotal -
-      amount -
-      cgst -
-      sgst -
-      igst -
-      otherCharges +
-      0.01
-    ).toFixed(2),
+  const inventoryAmountCents = lines.reduce(
+    (total, item) => total + amountInCents(item.amount),
+    0,
   );
+  const roundOff =
+    (amountInCents(grandTotal) -
+      inventoryAmountCents -
+      amountInCents(cgst) -
+      amountInCents(sgst) -
+      amountInCents(igst) -
+      amountInCents(otherCharges) +
+      amountInCents(discountAllowed)) /
+    100;
 
   const date = new Date(invoice.createdAt);
   if (Number.isNaN(date.getTime())) {
@@ -162,6 +172,9 @@ function buildVoucherXml(invoice) {
     sgst ? ledgerXml({ name: "SGST @ 9%", value: sgst }) : "",
     igst ? ledgerXml({ name: "IGST @ 18%", value: igst }) : "",
     otherCharges ? ledgerXml({ name: "Other Charges", value: otherCharges }) : "",
+    discountAllowed
+      ? ledgerXml({ name: "Discount Allowed", value: -discountAllowed })
+      : "",
     roundOff ? ledgerXml({ name: "Round Off", value: roundOff }) : "",
   ].join("");
 

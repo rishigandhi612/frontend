@@ -17,19 +17,7 @@
           single-line
           hide-details
           class="mb-4"
-        ></v-text-field>
-
-        <v-btn
-          color="deep-purple"
-          dark
-          class="mb-4"
-          :disabled="selectedInvoiceIds.length === 0 || tallyXmlDownloading"
-          :loading="tallyXmlDownloading"
-          @click="downloadSelectedTallyXml"
-        >
-          <v-icon left>mdi-file-export</v-icon>
-          Tally XML ({{ selectedInvoiceIds.length }})
-        </v-btn>
+        ></v-text-field>      
 
         <v-data-table
           ref="dataTable"
@@ -85,6 +73,19 @@
             <v-btn @click="navigateToAddInvoice" color="success" block>
               <v-icon>mdi-plus</v-icon> Add Invoice
             </v-btn>
+          </v-col>
+          <v-col md="12" cols="12">
+           <v-btn
+          color="deep-purple"
+          dark
+          block
+          v-if="selectedInvoiceIds.length > 0"
+          :loading="tallyXmlDownloading"
+          @click="downloadSelectedTallyXml"
+        >
+          <v-icon left>mdi-file-export</v-icon>
+          Tally XML ({{ selectedInvoiceIds.length }})
+        </v-btn>
           </v-col>
         </v-row>
       </v-col>

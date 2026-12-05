@@ -370,7 +370,6 @@
             <v-icon left>mdi-file-export</v-icon> E-Way Bill JSON
           </v-btn>
           <v-btn
-          <v-btn
             color="deep-purple"
             dark
             block
@@ -993,7 +992,7 @@ export default {
 
       this.$toast?.success?.("E-Way Bill JSON generated successfully.");
     },
-    downloadTallyXml() {
+  
     downloadTallyXml() {
       try {
         this.downloadingXml = true;
