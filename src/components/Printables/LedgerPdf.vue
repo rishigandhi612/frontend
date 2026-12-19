@@ -333,9 +333,9 @@ export default {
       const closing = this.summary?.closingBalance || 0;
 
       // Right-edge x of each column  (used for right-aligned numbers)
-      const debitRX = COL_LEFT[2] + COL[2];
-      const creditRX = COL_LEFT[3] + COL[3];
-      const balRX = COL_LEFT[4] + COL[4];
+      const debitRX = COL_LEFT[3] + COL[2];
+      const creditRX = COL_LEFT[4] + COL[3];
+      const balRX = COL_LEFT[5] + COL[4];
 
       // Top rule
       doc.setDrawColor(0);
