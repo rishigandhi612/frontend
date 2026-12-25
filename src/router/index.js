@@ -45,6 +45,10 @@ import BankTransactions from "@/components/Bank/ BankTransactions.vue";
 import AddSupplier from "@/components/Suppliers/AddSupplier.vue";
 import SupplierList from "@/components/Suppliers/SupplierList.vue";
 import SupplierDetail from "@/components/Suppliers/SupplierDetail.vue";
+import PurchaseInvoiceList from "@/components/PurchaseInvoices/PurchaseInvoiceList.vue";
+import PurchaseInvoiceForm from "@/components/PurchaseInvoices/PurchaseInvoiceForm.vue";
+import PurchaseInvoiceDetail from "@/components/PurchaseInvoices/PurchaseInvoiceDetail.vue";
+import PurchaseInvoiceBulkImport from "@/components/PurchaseInvoices/PurchaseInvoiceBulkImport.vue";
 Vue.use(Router);
 
 // Define routes
@@ -348,6 +352,30 @@ const routes = [
     path: "/supplier/:id",
     component: SupplierDetail,
     name: "SupplierDetail",
+    meta: { requiresAuth: true },
+  },
+  {
+    path: "/purchase-invoices",
+    component: PurchaseInvoiceList,
+    name: "purchaseInvoiceList",
+    meta: { requiresAuth: true },
+  },
+  {
+    path: "/purchase-invoices/new",
+    component: PurchaseInvoiceForm,
+    name: "purchaseInvoiceCreate",
+    meta: { requiresAuth: true },
+  },
+  {
+    path: "/purchase-invoices/import",
+    component: PurchaseInvoiceBulkImport,
+    name: "purchaseInvoiceBulkImport",
+    meta: { requiresAuth: true },
+  },
+  {
+    path: "/purchase-invoices/:id",
+    component: PurchaseInvoiceDetail,
+    name: "purchaseInvoiceDetail",
     meta: { requiresAuth: true },
   },
   {

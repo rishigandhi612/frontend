@@ -83,6 +83,12 @@
           </v-list-item-icon>
           <v-list-item-title>Purchase Order</v-list-item-title>
         </v-list-item>
+        <v-list-item link @click="$router.push('/purchase-invoices')">
+          <v-list-item-icon>
+            <v-icon>mdi-receipt-text-outline</v-icon>
+          </v-list-item-icon>
+          <v-list-item-title>Purchase Invoices</v-list-item-title>
+        </v-list-item>
         <v-list-item link @click="$router.push('/monthlysummary')">
           <v-list-item-icon>
             <v-icon>mdi-chart-histogram</v-icon>
