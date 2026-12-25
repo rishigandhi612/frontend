@@ -12,6 +12,7 @@ const state = {
   loadingBills: false,
   loadingState: {
     createReceipt: false,
+    createCreditNote: false,
     fetchBills: false,
   },
   openingBalance: {},
@@ -64,6 +65,25 @@ const actions = {
       throw error;
     } finally {
       commit("SET_LOADING_STATE", { type: "createReceipt", value: false });
+    }
+  },
+
+  async recordCreditNote({ commit }, creditNoteData) {
+    commit("SET_LOADING_STATE", { type: "createCreditNote", value: true });
+    try {
+      const response = await apiClient.post(
+        "/accounting/creditNote",
+        creditNoteData,
+      );
+      if (!response.data?.success) {
+        throw new Error(response.data?.message || "Failed to record credit note");
+      }
+      return response.data.data;
+    } catch (error) {
+      console.error("Error recording credit note:", error);
+      throw error;
+    } finally {
+      commit("SET_LOADING_STATE", { type: "createCreditNote", value: false });
     }
   },
 

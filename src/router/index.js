@@ -314,6 +314,12 @@ const routes = [
     meta: { requiresAuth: true },
   },
   {
+    path: "/credit-note",
+    component: AddCreditNote,
+    name: "addCreditNote",
+    meta: { requiresAuth: true },
+  },
+  {
     path: "/outstanding-report",
     component: OutstandingReport,
     name: "outstandingReport",
