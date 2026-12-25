@@ -124,6 +124,12 @@
           </v-list-item-icon>
           <v-list-item-title>Opening Balances</v-list-item-title>
         </v-list-item>
+        <v-list-item link @click="$router.push('/credit-note')">
+          <v-list-item-icon>
+            <v-icon>mdi-file-document-edit-outline</v-icon>
+          </v-list-item-icon>
+          <v-list-item-title>Register Credit Note</v-list-item-title>
+        </v-list-item>
         <v-list-item link @click="$router.push('/outstanding-report')">
           <v-list-item-icon>
             <v-icon>mdi-file-chart-outline</v-icon>
