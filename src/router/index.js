@@ -39,6 +39,7 @@ import AddEditTransaction from "@/components/Transaction/AddEditTransaction.vue"
 import viewCustomerLedger from "@/components/Ledger/viewCustomerLedger.vue";
 import AddReceipt from "@/components/Accounting/AddReceipt.vue";
 import AddOpeningBalances from "@/components/Accounting/AddOpeningBalances.vue";
+import AddCreditNote from "@/components/Accounting/AddCreditNote.vue";
 import OutstandingReport from "@/components/Accounting/OutstandingReport.vue";
 import BankTransactions from "@/components/Bank/ BankTransactions.vue";
 import AddSupplier from "@/components/Suppliers/AddSupplier.vue";
