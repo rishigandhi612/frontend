@@ -38,6 +38,7 @@ import TransactionList from "@/components/Transaction/TransactionList.vue";
 import AddEditTransaction from "@/components/Transaction/AddEditTransaction.vue";
 import viewCustomerLedger from "@/components/Ledger/viewCustomerLedger.vue";
 import AddReceipt from "@/components/Accounting/AddReceipt.vue";
+import AddPayment from "@/components/Accounting/AddPayment.vue";
 import AddOpeningBalances from "@/components/Accounting/AddOpeningBalances.vue";
 import AddCreditNote from "@/components/Accounting/AddCreditNote.vue";
 import OutstandingReport from "@/components/Accounting/OutstandingReport.vue";
@@ -334,6 +335,12 @@ const routes = [
     name: "addReceipt",
     path: "/receipt/:id?/:customerId?/:bankId?",
     component: AddReceipt,
+    meta: { requiresAuth: true },
+  },
+  {
+    name: "addPayment",
+    path: "/payment",
+    component: AddPayment,
     meta: { requiresAuth: true },
   },
   {

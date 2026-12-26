@@ -142,6 +142,12 @@
           </v-list-item-icon>
           <v-list-item-title>Outstanding Report</v-list-item-title>
         </v-list-item>
+        <v-list-item link @click="$router.push('/payment')">
+          <v-list-item-icon>
+            <v-icon>mdi-cash-register</v-icon>
+          </v-list-item-icon>
+          <v-list-item-title>Record Payment</v-list-item-title>
+        </v-list-item>
       </v-list>
     </v-navigation-drawer>
 

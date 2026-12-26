@@ -241,12 +241,19 @@
             </div>
           </template>
           <!-- customers -->
-          <template v-slot:[`item.customer`]="{ item }">
-            <p class="font-weight-bold" align="center" justify="center">
-              {{
-                item.customer ? capitalizeFirstLetter(item.customer.name) : "—"
-              }}
-            </p>
+          <!-- Customer / Supplier -->
+          <template v-slot:[`item.party`]="{ item }">
+            <div class="text-center">
+              <template v-if="partyName(item)">
+                <div class="font-weight-bold">
+                  {{ capitalizeFirstLetter(partyName(item)) }}
+                </div>
+                <div class="caption grey--text">
+                  {{ item.supplier ? "Supplier" : "Customer" }}
+                </div>
+              </template>
+              <span v-else>—</span>
+            </div>
           </template>
           <!-- Payment Method -->
           <template v-slot:[`item.paymentMethod`]="{ item }">
@@ -704,12 +711,7 @@ export default {
       headers: [
         { text: "Date", value: "voucherDate" },
         { text: "Voucher", value: "voucherId" },
-        {
-          text: "Customer",
-          value: "customer",
-          align: "center",
-          sortable: false,
-        },
+        { text: "Party", value: "party", align: "center", sortable: false },
         { text: "Method", value: "paymentMethod" },
         {
           text: "Allocations",
@@ -1584,6 +1586,9 @@ export default {
       if (!billId) return;
 
       this.$router.push({ name: "invoiceDetail", params: { id: billId } });
+    },
+    partyName(item) {
+      return item.supplier?.name || item.customer?.name || "";
     },
   },
 };
